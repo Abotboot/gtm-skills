@@ -49,7 +49,7 @@ const marketplace = {
   plugins: [],
 };
 
-const readmeRows = [];
+const readmeSections = [];
 
 for (const [plugin, g] of Object.entries(groups)) {
   const pdir = path.join(repoDir, "plugins", plugin);
@@ -60,6 +60,7 @@ for (const [plugin, g] of Object.entries(groups)) {
   );
   marketplace.plugins.push({ name: plugin, source: `./plugins/${plugin}`, description: g.description });
 
+  const pluginRows = [];
   for (const slug of g.slugs) {
     const item = items[slug];
     const m = item.definition.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
@@ -77,43 +78,22 @@ for (const [plugin, g] of Object.entries(groups)) {
     const sdir = path.join(pdir, "skills", name);
     fs.mkdirSync(sdir, { recursive: true });
     fs.writeFileSync(path.join(sdir, "SKILL.md"), skill);
-    readmeRows.push(`| [${item.name}](plugins/${plugin}/skills/${name}/SKILL.md) | \`${plugin}\` | ${item.summary} | [View](https://developer.firmable.ai/marketplace/${slug}) |`);
+    pluginRows.push(`| [${item.name}](plugins/${plugin}/skills/${name}/SKILL.md) | ${item.summary} | [View](https://developer.firmable.ai/marketplace/${slug}) |`);
   }
+  readmeSections.push(
+    `### \`${plugin}\`\n\n${g.description}\n\n| Skill | What it does | Marketplace page |\n| --- | --- | --- |\n${pluginRows.join("\n")}`,
+  );
 }
 
 fs.mkdirSync(path.join(repoDir, ".claude-plugin"), { recursive: true });
 fs.writeFileSync(path.join(repoDir, ".claude-plugin", "marketplace.json"), JSON.stringify(marketplace, null, 2) + "\n");
 
-const readme = `# Firmable GTM skills
-
-A Claude Code plugin marketplace with the 22 GTM skills published on the [Firmable developer marketplace](https://developer.firmable.ai/marketplace). Every skill works with the [Firmable MCP](https://developer.firmable.ai/products/mcp), so connect it first.
-
-## Install
-
-In Claude Code:
-
-\`\`\`
-/plugin marketplace add Firmable/gtm-skills
-/plugin install firmable-account-intel@firmable-gtm-skills
-\`\`\`
-
-Install whichever plugins you need:
-
-| Plugin | What it covers |
-| --- | --- |
-${Object.entries(groups).map(([p, g]) => `| \`${p}\` | ${g.description} |`).join("\n")}
-
-In Claude.ai or Cowork, download a skill's \`SKILL.md\` folder and upload it under Settings, Capabilities, Skills.
-
-## Skills
-
-| Skill | Plugin | What it does | Marketplace page |
-| --- | --- | --- | --- |
-${readmeRows.join("\n")}
-
-## Source
-
-The skill text is generated from \`content/marketplace/items\` in [Firmable/firmable-developer](https://github.com/Firmable/firmable-developer). Change a skill there first, then regenerate here, so the site and this repo stay the same.
-`;
+const template = fs.readFileSync(new URL("./readme.template.md", import.meta.url), "utf8");
+const readme = template
+  .replaceAll("{{SKILL_COUNT}}", String(grouped.length))
+  .replace("{{INSTALL_COMMANDS}}", () => Object.keys(groups).map((p) => `/plugin install ${p}@firmable-gtm-skills`).join("\n"))
+  .replace("{{PLUGIN_ROWS}}", () => Object.entries(groups).map(([p, g]) => `| \`${p}\` | ${g.slugs.length} | ${g.description} |`).join("\n"))
+  .replace("{{SKILL_SECTIONS}}", () => readmeSections.join("\n\n"));
+if (/\{\{[A-Z_]+\}\}/.test(readme)) throw new Error("unfilled README placeholder");
 fs.writeFileSync(path.join(repoDir, "README.md"), readme);
 console.log("wrote", grouped.length, "skills in", Object.keys(groups).length, "plugins");
