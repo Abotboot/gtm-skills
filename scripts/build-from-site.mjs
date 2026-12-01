@@ -4,6 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 
 const [itemsDir, repoDir] = process.argv.slice(2);
+if (!itemsDir || !repoDir) {
+  console.error("usage: node scripts/build-from-site.mjs <items-dir> <repo-dir>");
+  process.exit(2);
+}
+if (!fs.statSync(itemsDir, { throwIfNoEntry: false })?.isDirectory()) {
+  console.error(`<items-dir> is not a directory: ${JSON.stringify(itemsDir)}`);
+  process.exit(2);
+}
 
 const groups = {
   "firmable-account-intel": {
